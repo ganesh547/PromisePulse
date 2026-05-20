@@ -1,0 +1,44 @@
+{
+  "hotel": {
+    "name": "Grand Horizon Hotel & Resort",
+    "address": "123 Marina Drive, Mumbai, Maharashtra 400001",
+    "timezone": "Asia/Kolkata"
+  },
+  "rooms": [
+    { "number": "1205", "floor": "12", "type": "Deluxe Suite", "qrToken": "GH-RM-1205-QR" },
+    { "number": "1108", "floor": "11", "type": "Premium Room", "qrToken": "GH-RM-1108-QR" },
+    { "number": "1403", "floor": "14", "type": "Executive Suite", "qrToken": "GH-RM-1403-QR" },
+    { "number": "1002", "floor": "10", "type": "Standard Room", "qrToken": "GH-RM-1002-QR" }
+  ],
+  "guests": [
+    { "name": "Rahul Sharma", "room": "1205", "tier": "Gold", "mobile": "+91-9876543210" },
+    { "name": "Ananya Iyer", "room": "1108", "tier": "Silver", "mobile": "+91-9876543211" },
+    { "name": "Vikram Patel", "room": "1403", "tier": "Platinum", "mobile": "+91-9876543212" }
+  ],
+  "sampleMessages": [
+    {
+      "text": "The air conditioning in my room is not cooling properly. It feels warm and uncomfortable.",
+      "expected": { "type": "Complaint", "category": "In-Room Amenities", "sentiment": "Negative", "severity": "High", "team": "Engineering" }
+    },
+    {
+      "text": "Please send two extra towels.",
+      "expected": { "type": "Request", "category": "Housekeeping", "sentiment": "Neutral", "severity": "Low", "team": "Housekeeping" }
+    },
+    {
+      "text": "Breakfast was excellent and the staff were very polite.",
+      "expected": { "type": "Feedback", "category": "F&B", "sentiment": "Positive", "severity": "Low", "team": "Guest Relations" }
+    },
+    {
+      "text": "The front desk experience was disappointing.",
+      "expected": { "type": "Feedback", "category": "Staff Service", "sentiment": "Negative", "severity": "Medium", "team": "Guest Relations" }
+    },
+    {
+      "text": "There is a bad smell in the room and my child is feeling sick.",
+      "expected": { "type": "Complaint", "category": "Housekeeping", "sentiment": "Angry", "severity": "Critical", "team": "Duty Manager" }
+    },
+    {
+      "text": "Can I get late checkout tomorrow?",
+      "expected": { "type": "Request", "category": "Staff Service", "sentiment": "Neutral", "severity": "Low", "team": "Front Desk" }
+    }
+  ]
+}
