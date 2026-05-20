@@ -61,9 +61,7 @@ export default function ManagementPage() {
         {/* Sidebar */}
         <aside className="w-64 min-h-screen bg-navy-900 text-white p-6 hidden lg:block">
           <div className="flex items-center gap-3 mb-8">
-            <div className="w-9 h-9 bg-gold-400 rounded-lg flex items-center justify-center">
-              <span className="text-navy-900 font-bold text-sm">PP</span>
-            </div>
+            <img src="/promisepulse-logo.png" alt="PromisePulse" className="w-12 h-12 object-contain" />
             <span className="font-display font-semibold">PromisePulse AI</span>
           </div>
 

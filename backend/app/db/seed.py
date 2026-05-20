@@ -53,11 +53,17 @@ def seed():
             db.add(room)
             room_objects[r["number"]] = room
 
-        # Guests
+        # Guests (one per membership tier, randomly assigned)
+        import random
+        tiers = ["Member", "Silver Elite", "Gold Elite", "Platinum Elite", "Titanium Elite", "Ambassador Elite"]
+        random.shuffle(tiers)
         guests_data = [
-            {"name": "Rahul Sharma", "mobile": "+91-9876543210", "email": "rahul.sharma@email.com", "tier": "Gold"},
-            {"name": "Ananya Iyer", "mobile": "+91-9876543211", "email": "ananya.iyer@email.com", "tier": "Silver"},
-            {"name": "Vikram Patel", "mobile": "+91-9876543212", "email": "vikram.patel@email.com", "tier": "Platinum"},
+            {"name": "Rahul Sharma", "mobile": "+91-9876543210", "email": "rahul.sharma@email.com", "tier": tiers[0]},
+            {"name": "Ananya Iyer", "mobile": "+91-9876543211", "email": "ananya.iyer@email.com", "tier": tiers[1]},
+            {"name": "Vikram Patel", "mobile": "+91-9876543212", "email": "vikram.patel@email.com", "tier": tiers[2]},
+            {"name": "Meera Joshi", "mobile": "+91-9876543213", "email": "meera.joshi@email.com", "tier": tiers[3]},
+            {"name": "Arjun Kapoor", "mobile": "+91-9876543214", "email": "arjun.kapoor@email.com", "tier": tiers[4]},
+            {"name": "Priya Malhotra", "mobile": "+91-9876543215", "email": "priya.malhotra@email.com", "tier": tiers[5]},
         ]
 
         guest_objects = {}

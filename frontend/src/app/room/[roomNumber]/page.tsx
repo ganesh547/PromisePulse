@@ -86,11 +86,17 @@ export default function RoomQRPage() {
           </div>
 
           {/* Footer */}
-          <div className="px-8 pb-8 text-center">
+          <div className="px-8 pb-6 text-center">
             <p className="text-gold-400/80 text-sm italic font-display">
               We&apos;re here to make<br />
               your stay exceptional.
             </p>
+          </div>
+
+          {/* Powered by */}
+          <div className="px-8 pb-6 flex items-center justify-center gap-2 opacity-60">
+            <img src="/promisepulse-logo.png" alt="PromisePulse" className="w-8 h-8 object-contain" />
+            <span className="text-navy-300 text-[10px] tracking-wide">Powered by PromisePulse</span>
           </div>
         </div>
 

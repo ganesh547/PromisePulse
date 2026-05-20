@@ -1,21 +1,48 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 
-const getApiBase = () => {
+function getApiBase() {
   if (typeof window !== 'undefined') {
     return `${window.location.protocol}//${window.location.hostname}:8000`;
   }
   return 'http://localhost:8000';
-};
+}
 
 const ROOMS = ['1205', '1108', '1403', '1002'];
+
+const TIER_COLORS: Record<string, string> = {
+  'Member': 'bg-gray-100 text-gray-700',
+  'Silver Elite': 'bg-gray-200 text-gray-700',
+  'Gold Elite': 'bg-amber-100 text-amber-800',
+  'Platinum Elite': 'bg-slate-200 text-slate-700',
+  'Titanium Elite': 'bg-slate-300 text-slate-800',
+  'Ambassador Elite': 'bg-purple-100 text-purple-800',
+};
+
+interface GuestSuggestion {
+  guest_id: string;
+  full_name: string;
+  bonvoy_tier: string | null;
+  email: string | null;
+  mobile_number: string | null;
+}
+
+interface ActiveCheckin {
+  checkin_id: string;
+  guest_name: string;
+  bonvoy_tier: string | null;
+  room_number: string;
+  room_type: string | null;
+  checkin_date: string | null;
+}
 
 interface CheckInResult {
   checkin_id: string;
   room_number: string;
   guest_full_name: string;
+  bonvoy_tier: string | null;
   status: string;
   message: string;
 }
@@ -23,9 +50,58 @@ interface CheckInResult {
 export default function FrontDeskPage() {
   const [roomNumber, setRoomNumber] = useState('1205');
   const [guestName, setGuestName] = useState('');
+  const [suggestions, setSuggestions] = useState<GuestSuggestion[]>([]);
+  const [selectedGuest, setSelectedGuest] = useState<GuestSuggestion | null>(null);
+  const [showSuggestions, setShowSuggestions] = useState(false);
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<CheckInResult | null>(null);
   const [error, setError] = useState('');
+  const [activeCheckins, setActiveCheckins] = useState<ActiveCheckin[]>([]);
+  const [checkingOut, setCheckingOut] = useState<string | null>(null);
+
+  const fetchActiveCheckins = useCallback(async () => {
+    try {
+      const res = await fetch(`${getApiBase()}/frontdesk/active-checkins`);
+      if (res.ok) {
+        const data = await res.json();
+        setActiveCheckins(data);
+      }
+    } catch { /* ignore */ }
+  }, []);
+
+  useEffect(() => {
+    fetchActiveCheckins();
+  }, [fetchActiveCheckins]);
+
+  const searchGuests = async (query: string) => {
+    if (query.length < 2) {
+      setSuggestions([]);
+      return;
+    }
+    try {
+      const res = await fetch(`${getApiBase()}/frontdesk/guests/search?q=${encodeURIComponent(query)}`);
+      if (res.ok) {
+        const data = await res.json();
+        setSuggestions(data);
+        setShowSuggestions(true);
+      }
+    } catch { /* ignore */ }
+  };
+
+  const handleGuestNameChange = (value: string) => {
+    setGuestName(value);
+    setSelectedGuest(null);
+    setError('');
+    setResult(null);
+    searchGuests(value);
+  };
+
+  const selectGuest = (guest: GuestSuggestion) => {
+    setGuestName(guest.full_name);
+    setSelectedGuest(guest);
+    setShowSuggestions(false);
+    setSuggestions([]);
+  };
 
   const handleCheckIn = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -48,13 +124,16 @@ export default function FrontDeskPage() {
         }),
       });
 
+      const data = await res.json();
+
       if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.detail || 'Check-in failed');
+        throw new Error(data.detail || 'Check-in failed');
       }
 
-      const data: CheckInResult = await res.json();
       setResult(data);
+      setGuestName('');
+      setSelectedGuest(null);
+      fetchActiveCheckins();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Check-in failed');
     } finally {
@@ -62,15 +141,42 @@ export default function FrontDeskPage() {
     }
   };
 
+  const handleCheckout = async (checkinId: string) => {
+    setCheckingOut(checkinId);
+    try {
+      const res = await fetch(`${getApiBase()}/frontdesk/checkout/${checkinId}`, {
+        method: 'POST',
+      });
+      if (res.ok) {
+        fetchActiveCheckins();
+      } else {
+        const data = await res.json();
+        alert(data.detail || 'Checkout failed');
+      }
+    } catch {
+      alert('Checkout failed');
+    } finally {
+      setCheckingOut(null);
+    }
+  };
+
+  const getTierBadge = (tier: string | null) => {
+    if (!tier) return null;
+    const colorClass = TIER_COLORS[tier] || 'bg-gray-100 text-gray-700';
+    return (
+      <span className={`inline-block px-2 py-0.5 text-xs font-medium rounded-full ${colorClass}`}>
+        {tier}
+      </span>
+    );
+  };
+
   return (
     <div className="min-h-screen bg-gray-50">
       {/* Header */}
       <div className="bg-navy-900 px-4 py-6">
-        <div className="max-w-2xl mx-auto flex items-center justify-between">
+        <div className="max-w-4xl mx-auto flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 bg-gold-400 rounded-lg flex items-center justify-center">
-              <span className="text-navy-900 font-bold text-sm">FD</span>
-            </div>
+            <img src="/promisepulse-logo.png" alt="PromisePulse" className="w-12 h-12 object-contain" />
             <div>
               <h1 className="text-white font-display font-semibold text-lg">Front Desk Console</h1>
               <p className="text-navy-300 text-xs">Guest Check-In & Room Assignment</p>
@@ -82,49 +188,73 @@ export default function FrontDeskPage() {
         </div>
       </div>
 
-      <div className="max-w-2xl mx-auto px-4 py-8">
-        {/* Explanation */}
-        <div className="bg-blue-50 border border-blue-200 rounded-xl p-5 mb-8">
-          <h2 className="text-blue-900 font-semibold text-sm mb-2">How Dynamic QR Linking Works</h2>
-          <ol className="text-blue-800 text-sm space-y-1 list-decimal list-inside">
-            <li>Each room has a <strong>static QR code</strong> permanently assigned (never changes)</li>
-            <li>When a guest checks in, the room is <strong>dynamically linked</strong> to their record</li>
-            <li>Scanning the QR fetches the <strong>currently active guest</strong> for that room</li>
-            <li>On checkout, the link is removed — QR becomes inactive until next check-in</li>
-          </ol>
-        </div>
-
+      <div className="max-w-4xl mx-auto px-4 py-8 space-y-8">
         {/* Check-In Form */}
         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
-          <h2 className="text-lg font-semibold text-gray-900 mb-4">Simulate Guest Check-In</h2>
+          <h2 className="text-lg font-semibold text-gray-900 mb-4">Check In Guest</h2>
           <form onSubmit={handleCheckIn} className="space-y-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Room Number</label>
-              <select
-                value={roomNumber}
-                onChange={(e) => setRoomNumber(e.target.value)}
-                className="w-full px-4 py-3 border border-gray-200 rounded-xl text-gray-900 focus:ring-2 focus:ring-navy-500 focus:border-transparent"
-              >
-                {ROOMS.map((r) => (
-                  <option key={r} value={r}>Room {r}</option>
-                ))}
-              </select>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Room Number</label>
+                <select
+                  value={roomNumber}
+                  onChange={(e) => setRoomNumber(e.target.value)}
+                  className="w-full px-4 py-3 border border-gray-200 rounded-xl text-gray-900 focus:ring-2 focus:ring-navy-500 focus:border-transparent"
+                >
+                  {ROOMS.map((r) => (
+                    <option key={r} value={r}>Room {r}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="relative">
+                <label className="block text-sm font-medium text-gray-700 mb-1">Guest Name</label>
+                <input
+                  type="text"
+                  value={guestName}
+                  onChange={(e) => handleGuestNameChange(e.target.value)}
+                  onFocus={() => suggestions.length > 0 && setShowSuggestions(true)}
+                  onBlur={() => setTimeout(() => setShowSuggestions(false), 200)}
+                  placeholder="Start typing guest name..."
+                  className="w-full px-4 py-3 border border-gray-200 rounded-xl text-gray-900 placeholder-gray-400 focus:ring-2 focus:ring-navy-500 focus:border-transparent"
+                />
+                {showSuggestions && suggestions.length > 0 && (
+                  <div className="absolute z-10 w-full mt-1 bg-white border border-gray-200 rounded-xl shadow-lg max-h-48 overflow-y-auto">
+                    {suggestions.map((g) => (
+                      <button
+                        key={g.guest_id}
+                        type="button"
+                        onClick={() => selectGuest(g)}
+                        className="w-full px-4 py-3 text-left hover:bg-gray-50 flex items-center justify-between border-b border-gray-50 last:border-0"
+                      >
+                        <div>
+                          <p className="text-sm font-medium text-gray-900">{g.full_name}</p>
+                          <p className="text-xs text-gray-500">{g.email}</p>
+                        </div>
+                        {getTierBadge(g.bonvoy_tier)}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
 
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Guest Full Name</label>
-              <input
-                type="text"
-                value={guestName}
-                onChange={(e) => setGuestName(e.target.value)}
-                placeholder="e.g., John Doe"
-                className="w-full px-4 py-3 border border-gray-200 rounded-xl text-gray-900 placeholder-gray-400 focus:ring-2 focus:ring-navy-500 focus:border-transparent"
-              />
-            </div>
+            {/* Selected Guest Preview */}
+            {selectedGuest && (
+              <div className="p-4 bg-blue-50 border border-blue-200 rounded-xl flex items-center justify-between">
+                <div>
+                  <p className="text-blue-900 font-medium text-sm">{selectedGuest.full_name}</p>
+                  <p className="text-blue-700 text-xs">
+                    {selectedGuest.mobile_number} &bull; {selectedGuest.email}
+                  </p>
+                </div>
+                {getTierBadge(selectedGuest.bonvoy_tier)}
+              </div>
+            )}
 
             <button
               type="submit"
-              disabled={loading}
+              disabled={loading || !guestName.trim()}
               className="w-full py-3 bg-navy-800 text-white rounded-xl font-medium hover:bg-navy-700 transition-colors disabled:opacity-50"
             >
               {loading ? 'Processing...' : 'Check In Guest'}
@@ -139,12 +269,8 @@ export default function FrontDeskPage() {
 
           {result && (
             <div className="mt-4 p-4 bg-green-50 border border-green-200 rounded-xl">
-              <p className="text-green-800 font-medium text-sm mb-2">{result.message}</p>
-              <div className="text-green-700 text-xs space-y-1">
-                <p>Check-in ID: <code className="bg-green-100 px-1 rounded">{result.checkin_id}</code></p>
-                <p>Status: <span className="font-medium">{result.status}</span></p>
-              </div>
-              <div className="mt-3 flex gap-2">
+              <p className="text-green-800 font-medium text-sm">{result.message}</p>
+              <div className="mt-2 flex gap-2">
                 <Link
                   href={`/room/${result.room_number}`}
                   className="px-3 py-1.5 bg-navy-800 text-white text-xs rounded-lg hover:bg-navy-700 transition-colors"
@@ -162,53 +288,66 @@ export default function FrontDeskPage() {
           )}
         </div>
 
-        {/* Demo Flow */}
-        <div className="mt-8 bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
-          <h2 className="text-lg font-semibold text-gray-900 mb-4">Demo Flow</h2>
-          <div className="space-y-4">
-            <div className="flex gap-3">
-              <div className="w-8 h-8 bg-navy-100 rounded-full flex items-center justify-center flex-shrink-0">
-                <span className="text-navy-800 font-bold text-sm">1</span>
-              </div>
-              <div>
-                <p className="text-gray-900 font-medium text-sm">Check in a guest above</p>
-                <p className="text-gray-500 text-xs">This dynamically links the room QR to the guest</p>
-              </div>
-            </div>
-            <div className="flex gap-3">
-              <div className="w-8 h-8 bg-navy-100 rounded-full flex items-center justify-center flex-shrink-0">
-                <span className="text-navy-800 font-bold text-sm">2</span>
-              </div>
-              <div>
-                <p className="text-gray-900 font-medium text-sm">Show the Room QR Card on screen or print it</p>
-                <p className="text-gray-500 text-xs">
-                  Navigate to{' '}
-                  <Link href={`/room/${roomNumber}`} className="text-navy-600 underline">
-                    /room/{roomNumber}
-                  </Link>{' '}
-                  to see the full-screen QR card
-                </p>
-              </div>
-            </div>
-            <div className="flex gap-3">
-              <div className="w-8 h-8 bg-navy-100 rounded-full flex items-center justify-center flex-shrink-0">
-                <span className="text-navy-800 font-bold text-sm">3</span>
-              </div>
-              <div>
-                <p className="text-gray-900 font-medium text-sm">Scan QR from another device (phone)</p>
-                <p className="text-gray-500 text-xs">Ensure both devices are on the same WiFi network</p>
-              </div>
-            </div>
-            <div className="flex gap-3">
-              <div className="w-8 h-8 bg-green-100 rounded-full flex items-center justify-center flex-shrink-0">
-                <span className="text-green-800 font-bold text-sm">4</span>
-              </div>
-              <div>
-                <p className="text-gray-900 font-medium text-sm">Guest sees personalized submission page</p>
-                <p className="text-gray-500 text-xs">Their name, room number, and Bonvoy tier are auto-loaded</p>
-              </div>
-            </div>
+        {/* Active Check-ins Table */}
+        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-lg font-semibold text-gray-900">Checked-In Guests</h2>
+            <span className="px-3 py-1 bg-green-100 text-green-800 text-xs font-medium rounded-full">
+              {activeCheckins.length} Active
+            </span>
           </div>
+
+          {activeCheckins.length === 0 ? (
+            <p className="text-gray-500 text-sm text-center py-8">No guests currently checked in.</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-gray-200">
+                    <th className="text-left py-3 px-2 font-medium text-gray-600">Guest</th>
+                    <th className="text-left py-3 px-2 font-medium text-gray-600">Tier</th>
+                    <th className="text-left py-3 px-2 font-medium text-gray-600">Room</th>
+                    <th className="text-left py-3 px-2 font-medium text-gray-600">Type</th>
+                    <th className="text-left py-3 px-2 font-medium text-gray-600">Checked In</th>
+                    <th className="text-right py-3 px-2 font-medium text-gray-600">Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {activeCheckins.map((ci) => (
+                    <tr key={ci.checkin_id} className="border-b border-gray-50 hover:bg-gray-50">
+                      <td className="py-3 px-2 font-medium text-gray-900">{ci.guest_name}</td>
+                      <td className="py-3 px-2">{getTierBadge(ci.bonvoy_tier)}</td>
+                      <td className="py-3 px-2 text-gray-700">{ci.room_number}</td>
+                      <td className="py-3 px-2 text-gray-500">{ci.room_type || '-'}</td>
+                      <td className="py-3 px-2 text-gray-500">
+                        {ci.checkin_date ? new Date(ci.checkin_date).toLocaleDateString() : '-'}
+                      </td>
+                      <td className="py-3 px-2 text-right">
+                        <button
+                          onClick={() => handleCheckout(ci.checkin_id)}
+                          disabled={checkingOut === ci.checkin_id}
+                          className="px-3 py-1.5 bg-red-50 border border-red-200 text-red-700 text-xs font-medium rounded-lg hover:bg-red-100 transition-colors disabled:opacity-50"
+                        >
+                          {checkingOut === ci.checkin_id ? 'Processing...' : 'Check Out'}
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+
+        {/* Info Box */}
+        <div className="bg-blue-50 border border-blue-200 rounded-xl p-5">
+          <h3 className="text-blue-900 font-semibold text-sm mb-2">How Dynamic QR Linking Works</h3>
+          <ol className="text-blue-800 text-sm space-y-1 list-decimal list-inside">
+            <li>Each room has a <strong>static QR code</strong> permanently assigned (never changes)</li>
+            <li>When a guest checks in, the room is <strong>dynamically linked</strong> to their record</li>
+            <li>Scanning the QR fetches the <strong>currently active guest</strong> for that room</li>
+            <li>On checkout, the link is removed — QR becomes inactive until next check-in</li>
+          </ol>
         </div>
       </div>
     </div>
