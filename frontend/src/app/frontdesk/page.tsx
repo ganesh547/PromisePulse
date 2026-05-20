@@ -58,6 +58,11 @@ export default function FrontDeskPage() {
   const [error, setError] = useState('');
   const [activeCheckins, setActiveCheckins] = useState<ActiveCheckin[]>([]);
   const [checkingOut, setCheckingOut] = useState<string | null>(null);
+  const [searchCheckin, setSearchCheckin] = useState('');
+
+  const filteredCheckins = activeCheckins.filter((ci) =>
+    ci.guest_name.toLowerCase().includes(searchCheckin.toLowerCase())
+  );
 
   const fetchActiveCheckins = useCallback(async () => {
     try {
@@ -297,32 +302,46 @@ export default function FrontDeskPage() {
             </span>
           </div>
 
+          {/* Search bar */}
+          <div className="relative mb-4">
+            <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+            </svg>
+            <input
+              type="text"
+              value={searchCheckin}
+              onChange={(e) => setSearchCheckin(e.target.value)}
+              placeholder="Search checked-in guests by name..."
+              className="w-full pl-10 pr-4 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-900 placeholder-gray-400 focus:ring-2 focus:ring-navy-500 focus:border-transparent"
+            />
+          </div>
+
           {activeCheckins.length === 0 ? (
             <p className="text-gray-500 text-sm text-center py-8">No guests currently checked in.</p>
           ) : (
-            <div className="overflow-x-auto">
+            <div className="overflow-y-auto max-h-80 border border-gray-100 rounded-xl">
               <table className="w-full text-sm">
-                <thead>
+                <thead className="sticky top-0 bg-gray-50 z-10">
                   <tr className="border-b border-gray-200">
-                    <th className="text-left py-3 px-2 font-medium text-gray-600">Guest</th>
-                    <th className="text-left py-3 px-2 font-medium text-gray-600">Tier</th>
-                    <th className="text-left py-3 px-2 font-medium text-gray-600">Room</th>
-                    <th className="text-left py-3 px-2 font-medium text-gray-600">Type</th>
-                    <th className="text-left py-3 px-2 font-medium text-gray-600">Checked In</th>
-                    <th className="text-right py-3 px-2 font-medium text-gray-600">Action</th>
+                    <th className="text-left py-3 px-3 font-medium text-gray-600">Guest</th>
+                    <th className="text-left py-3 px-3 font-medium text-gray-600">Tier</th>
+                    <th className="text-left py-3 px-3 font-medium text-gray-600">Room</th>
+                    <th className="text-left py-3 px-3 font-medium text-gray-600">Type</th>
+                    <th className="text-left py-3 px-3 font-medium text-gray-600">Checked In</th>
+                    <th className="text-right py-3 px-3 font-medium text-gray-600">Action</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {activeCheckins.map((ci) => (
+                  {filteredCheckins.map((ci) => (
                     <tr key={ci.checkin_id} className="border-b border-gray-50 hover:bg-gray-50">
-                      <td className="py-3 px-2 font-medium text-gray-900">{ci.guest_name}</td>
-                      <td className="py-3 px-2">{getTierBadge(ci.bonvoy_tier)}</td>
-                      <td className="py-3 px-2 text-gray-700">{ci.room_number}</td>
-                      <td className="py-3 px-2 text-gray-500">{ci.room_type || '-'}</td>
-                      <td className="py-3 px-2 text-gray-500">
+                      <td className="py-3 px-3 font-medium text-gray-900">{ci.guest_name}</td>
+                      <td className="py-3 px-3">{getTierBadge(ci.bonvoy_tier)}</td>
+                      <td className="py-3 px-3 text-gray-700">{ci.room_number}</td>
+                      <td className="py-3 px-3 text-gray-500">{ci.room_type || '-'}</td>
+                      <td className="py-3 px-3 text-gray-500">
                         {ci.checkin_date ? new Date(ci.checkin_date).toLocaleDateString() : '-'}
                       </td>
-                      <td className="py-3 px-2 text-right">
+                      <td className="py-3 px-3 text-right">
                         <button
                           onClick={() => handleCheckout(ci.checkin_id)}
                           disabled={checkingOut === ci.checkin_id}
@@ -333,21 +352,17 @@ export default function FrontDeskPage() {
                       </td>
                     </tr>
                   ))}
+                  {filteredCheckins.length === 0 && (
+                    <tr>
+                      <td colSpan={6} className="py-6 text-center text-gray-400 text-sm">
+                        No guests match &ldquo;{searchCheckin}&rdquo;
+                      </td>
+                    </tr>
+                  )}
                 </tbody>
               </table>
             </div>
           )}
-        </div>
-
-        {/* Info Box */}
-        <div className="bg-blue-50 border border-blue-200 rounded-xl p-5">
-          <h3 className="text-blue-900 font-semibold text-sm mb-2">How Dynamic QR Linking Works</h3>
-          <ol className="text-blue-800 text-sm space-y-1 list-decimal list-inside">
-            <li>Each room has a <strong>static QR code</strong> permanently assigned (never changes)</li>
-            <li>When a guest checks in, the room is <strong>dynamically linked</strong> to their record</li>
-            <li>Scanning the QR fetches the <strong>currently active guest</strong> for that room</li>
-            <li>On checkout, the link is removed — QR becomes inactive until next check-in</li>
-          </ol>
         </div>
       </div>
     </div>
