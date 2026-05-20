@@ -1,0 +1,48 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:wght@400;500;600;700&display=swap');
+
+:root {
+  --navy-900: #0d1524;
+  --navy-800: #1a2a48;
+  --navy-700: #263f6c;
+  --gold-400: #e7b03a;
+  --gold-500: #c4922a;
+}
+
+body {
+  font-family: 'Inter', system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+@layer components {
+  .btn-primary {
+    @apply bg-navy-800 text-white px-6 py-3 rounded-xl font-medium 
+           hover:bg-navy-700 transition-all duration-200 shadow-md hover:shadow-lg;
+  }
+
+  .btn-gold {
+    @apply bg-gold-400 text-navy-900 px-6 py-3 rounded-xl font-semibold 
+           hover:bg-gold-500 transition-all duration-200 shadow-md;
+  }
+
+  .card {
+    @apply bg-white rounded-2xl shadow-md border border-gray-100 p-6;
+  }
+
+  .card-elevated {
+    @apply bg-white rounded-2xl shadow-lg border border-gray-50 p-6;
+  }
+
+  .status-badge {
+    @apply inline-flex items-center px-3 py-1 rounded-full text-xs font-medium;
+  }
+}
