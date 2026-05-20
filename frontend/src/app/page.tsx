@@ -29,7 +29,7 @@ export default function HomePage() {
         </div>
 
         {/* Navigation Cards */}
-        <div className="grid md:grid-cols-2 gap-6 mb-12">
+        <div className="grid md:grid-cols-3 gap-6 mb-12">
           <Link
             href="/management"
             className="card-elevated p-8 hover:shadow-xl transition-all duration-300 group"
@@ -63,6 +63,23 @@ export default function HomePage() {
               </div>
             </div>
           </Link>
+
+          <Link
+            href="/frontdesk"
+            className="card-elevated p-8 hover:shadow-xl transition-all duration-300 group"
+          >
+            <div className="flex items-center gap-4 mb-4">
+              <div className="w-14 h-14 bg-amber-100 rounded-xl flex items-center justify-center group-hover:bg-amber-200 transition-colors">
+                <svg className="w-7 h-7 text-amber-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
+                </svg>
+              </div>
+              <div>
+                <h2 className="text-xl font-semibold text-navy-900">Front Desk</h2>
+                <p className="text-gray-500">Check-in guests & link rooms</p>
+              </div>
+            </div>
+          </Link>
         </div>
 
         {/* Room QR Simulation */}
@@ -77,12 +94,8 @@ export default function HomePage() {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
           {rooms.map((room) => (
-            <Link
-              key={room.number}
-              href={`/guest/${room.token}`}
-              className="group"
-            >
-              <div className="bg-gradient-to-br from-navy-800 to-navy-900 rounded-2xl p-6 border border-navy-600 hover:border-gold-400 transition-all duration-300 shadow-lg hover:shadow-xl hover:scale-105">
+            <div key={room.number} className="group">
+              <div className="bg-gradient-to-br from-navy-800 to-navy-900 rounded-2xl p-6 border border-navy-600 hover:border-gold-400 transition-all duration-300 shadow-lg hover:shadow-xl">
                 <div className="text-center">
                   <div className="w-16 h-16 mx-auto mb-4 bg-white/10 rounded-full flex items-center justify-center border-2 border-gold-400/50">
                     <span className="text-gold-400 font-display font-bold text-xl">GH</span>
@@ -96,9 +109,23 @@ export default function HomePage() {
                       {room.tier}
                     </span>
                   )}
+                  <div className="flex gap-2 mt-4">
+                    <Link
+                      href={`/guest/${room.token}`}
+                      className="flex-1 px-3 py-2 bg-white/10 text-white text-xs font-medium rounded-lg hover:bg-white/20 transition-colors"
+                    >
+                      Open Guest Page
+                    </Link>
+                    <Link
+                      href={`/room/${room.number}`}
+                      className="flex-1 px-3 py-2 bg-gold-400/20 text-gold-400 text-xs font-medium rounded-lg hover:bg-gold-400/30 transition-colors"
+                    >
+                      View QR Card
+                    </Link>
+                  </div>
                 </div>
               </div>
-            </Link>
+            </div>
           ))}
         </div>
       </div>

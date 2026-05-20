@@ -1,11 +1,63 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
+from datetime import datetime
+import uuid
 
 from app.db.session import get_db
 from app.models.models import CheckIn, Guest, Room, GuestCase
 from app.schemas.management import CheckoutValidationResponse, CheckoutCompleteResponse
+from app.schemas.frontdesk import CheckInRequest, CheckInResponse
+
+
+def generate_uuid():
+    return str(uuid.uuid4())
+
 
 router = APIRouter()
+
+
+@router.post("/checkin", response_model=CheckInResponse)
+def process_checkin(payload: CheckInRequest, db: Session = Depends(get_db)):
+    """Dynamically link a guest to a room (simulates front desk check-in)."""
+    room = db.query(Room).filter(Room.room_number == payload.room_number).first()
+    if not room:
+        raise HTTPException(status_code=404, detail="Room not found")
+
+    guest = db.query(Guest).filter(Guest.full_name == payload.guest_full_name).first()
+    if not guest:
+        guest = Guest(guest_id=generate_uuid(), full_name=payload.guest_full_name)
+        db.add(guest)
+        db.flush()
+
+    existing_checkin = (
+        db.query(CheckIn)
+        .filter(CheckIn.room_id == room.room_id, CheckIn.status == "active")
+        .first()
+    )
+    if existing_checkin:
+        existing_checkin.status = "checked_out"
+        existing_checkin.checkout_date = datetime.utcnow()
+
+    new_checkin = CheckIn(
+        checkin_id=generate_uuid(),
+        booking_id=payload.booking_id or f"BK-{room.room_number}-{datetime.utcnow().strftime('%Y%m%d%H%M')}",
+        room_id=room.room_id,
+        guest_id=guest.guest_id,
+        checkin_date=payload.checkin_date or datetime.utcnow(),
+        checkout_date=payload.checkout_date,
+        status="active",
+    )
+    db.add(new_checkin)
+    db.commit()
+    db.refresh(new_checkin)
+
+    return CheckInResponse(
+        checkin_id=new_checkin.checkin_id,
+        room_number=room.room_number,
+        guest_full_name=guest.full_name,
+        status=new_checkin.status,
+        message=f"Guest {guest.full_name} checked into Room {room.room_number} successfully.",
+    )
 
 
 @router.get("/checkout-validation/{checkin_id}", response_model=CheckoutValidationResponse)

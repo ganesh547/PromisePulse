@@ -9,10 +9,14 @@ class Settings(BaseSettings):
     OLLAMA_BASE_URL: str = "http://localhost:11434"
     OLLAMA_MODEL: str = "llama3"
     AI_MOCK_MODE: bool = True
-    CORS_ORIGINS: list[str] = ["http://localhost:3000", "http://localhost:3001", "http://localhost:3002", "http://localhost:3003"]
+    CORS_ORIGINS: list[str] = [
+        "http://localhost:3000", "http://localhost:3001", "http://localhost:3002", "http://localhost:3003",
+        "http://192.168.0.7:3000", "http://192.168.0.7:3001", "http://192.168.0.7:3002",
+    ]
 
     class Config:
         env_file = ".env"
+        extra = "ignore"
 
 
 settings = Settings()

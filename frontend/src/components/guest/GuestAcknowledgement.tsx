@@ -68,7 +68,7 @@ export default function GuestAcknowledgement({ result, guestName, onBack, onView
           </div>
           <div>
             <h1 className="text-lg font-semibold text-gray-900">We understand your message</h1>
-            <p className="text-sm text-gray-500">Here&apos;s how our AI interpreted it.</p>
+            <p className="text-sm text-gray-500">Your concern has been logged and our team has been notified.</p>
           </div>
         </div>
       </div>
