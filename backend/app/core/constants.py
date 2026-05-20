@@ -29,10 +29,12 @@ GUEST_RESPONSE_TYPES = ["thank_you", "apology", "acknowledgement"]
 
 CRITICAL_KEYWORDS = [
     "health", "safety", "child sick", "bad smell", "injury",
-    "danger", "fire", "blood", "emergency", "allergic"
+    "danger", "fire", "blood", "emergency", "allergic", "unsafe"
 ]
 
 ESCALATION_KEYWORDS = [
     "already complained", "nobody came", "second time",
-    "third time", "repeated", "still not", "waiting for hours"
+    "third time", "repeated", "still not", "waiting for hours",
+    "angry", "furious", "ignored", "no one responded", "nobody",
+    "waiting"
 ]

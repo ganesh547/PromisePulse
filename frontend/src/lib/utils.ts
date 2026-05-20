@@ -20,17 +20,47 @@ export function formatSLA(minutes: number) {
   return mins > 0 ? `${hours}h ${mins}m` : `${hours}h`;
 }
 
+export function formatRemainingMinutes(minutes?: number | null) {
+  if (minutes === null || minutes === undefined) return '-';
+  if (minutes <= 0) return 'Due now';
+  return `${formatSLA(minutes)} left`;
+}
+
+export function getSLAStatusLabel(status?: string | null) {
+  const labels: Record<string, string> = {
+    on_track: 'On track',
+    warning: 'At risk',
+    breached: 'Breached',
+    met: 'Met',
+    missed: 'Missed',
+    not_applicable: 'N/A',
+  };
+  return labels[status || ''] || 'N/A';
+}
+
+export function getSLAStatusColor(status?: string | null) {
+  const colors: Record<string, string> = {
+    on_track: 'bg-green-100 text-green-800',
+    warning: 'bg-amber-100 text-amber-800',
+    breached: 'bg-merlot-100 text-merlot-800',
+    met: 'bg-green-100 text-green-800',
+    missed: 'bg-merlot-100 text-merlot-800',
+    not_applicable: 'bg-sand-100 text-navy-700',
+  };
+  return colors[status || ''] || 'bg-sand-100 text-navy-700';
+}
+
 export function getStatusColor(status: string) {
   const colors: Record<string, string> = {
-    Submitted: 'bg-blue-100 text-blue-800',
-    Classified: 'bg-purple-100 text-purple-800',
-    Assigned: 'bg-indigo-100 text-indigo-800',
-    'In Progress': 'bg-blue-100 text-blue-800',
-    Escalated: 'bg-red-100 text-red-800',
+    Submitted: 'bg-sand-100 text-navy-800',
+    Classified: 'bg-gold-100 text-gold-800',
+    Assigned: 'bg-navy-100 text-navy-800',
+    'In Progress': 'bg-amber-100 text-amber-800',
+    Escalated: 'bg-merlot-100 text-merlot-800',
     Resolved: 'bg-green-100 text-green-800',
-    Closed: 'bg-gray-100 text-gray-800',
+    Closed: 'bg-sand-200 text-navy-700',
   };
-  return colors[status] || 'bg-gray-100 text-gray-800';
+  return colors[status] || 'bg-sand-100 text-navy-800';
 }
 
 export function getSeverityColor(severity: string) {
@@ -38,19 +68,19 @@ export function getSeverityColor(severity: string) {
     Low: 'bg-green-100 text-green-800',
     Medium: 'bg-yellow-100 text-yellow-800',
     High: 'bg-orange-100 text-orange-800',
-    Critical: 'bg-red-100 text-red-800',
+    Critical: 'bg-merlot-100 text-merlot-800',
   };
-  return colors[severity] || 'bg-gray-100 text-gray-800';
+  return colors[severity] || 'bg-sand-100 text-navy-800';
 }
 
 export function getSentimentColor(sentiment: string) {
   const colors: Record<string, string> = {
     Positive: 'bg-green-100 text-green-800',
-    Neutral: 'bg-gray-100 text-gray-800',
+    Neutral: 'bg-sand-100 text-navy-800',
     Negative: 'bg-orange-100 text-orange-800',
-    Frustrated: 'bg-red-100 text-red-700',
-    Angry: 'bg-red-200 text-red-900',
+    Frustrated: 'bg-merlot-100 text-merlot-700',
+    Angry: 'bg-merlot-200 text-merlot-900',
     Worried: 'bg-amber-100 text-amber-800',
   };
-  return colors[sentiment] || 'bg-gray-100 text-gray-800';
+  return colors[sentiment] || 'bg-sand-100 text-navy-800';
 }

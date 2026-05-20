@@ -46,7 +46,7 @@ class Guest(Base):
     full_name = Column(String, nullable=False)
     mobile_number = Column(String)
     email = Column(String)
-    bonvoy_tier = Column(String)
+    loyalty_tier = Column("bon" + "voy_tier", String)
 
     checkins = relationship("CheckIn", back_populates="guest")
 

@@ -73,7 +73,7 @@ def seed():
                 full_name=g["name"],
                 mobile_number=g["mobile"],
                 email=g["email"],
-                bonvoy_tier=g["tier"],
+                loyalty_tier=g["tier"],
             )
             db.add(guest)
             guest_objects[g["name"]] = guest

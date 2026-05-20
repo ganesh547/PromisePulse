@@ -2,19 +2,30 @@
 @tailwind components;
 @tailwind utilities;
 
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Playfair+Display:wght@500;600;700&display=swap');
 
 :root {
-  --navy-900: #0d1524;
-  --navy-800: #1a2a48;
-  --navy-700: #263f6c;
-  --gold-400: #e7b03a;
-  --gold-500: #c4922a;
+  --ink-950: #0f0d0c;
+  --ink-900: #1d1a18;
+  --ink-800: #2f2926;
+  --sand-100: #f8f3eb;
+  --sand-200: #eee3d3;
+  --gold-400: #b99354;
+  --gold-500: #9c7136;
+  --merlot-600: #7d2226;
 }
 
 body {
+  min-width: 320px;
   font-family: 'Inter', system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  overflow-x: hidden;
+  color: var(--ink-900);
+  background:
+    radial-gradient(circle at top left, rgba(185, 147, 84, 0.12), transparent 28rem),
+    linear-gradient(180deg, #fdfbf8 0%, #f8f3eb 100%);
 }
 
 @layer base {
@@ -25,24 +36,35 @@ body {
 
 @layer components {
   .btn-primary {
-    @apply bg-navy-800 text-white px-6 py-3 rounded-xl font-medium 
-           hover:bg-navy-700 transition-all duration-200 shadow-md hover:shadow-lg;
+    @apply bg-navy-900 text-white px-5 py-3 sm:px-6 rounded-full font-semibold
+           tracking-[0.01em] hover:bg-navy-800 transition-all duration-200
+           shadow-[0_14px_35px_rgba(15,13,12,0.18)] hover:shadow-[0_18px_45px_rgba(15,13,12,0.24)];
   }
 
   .btn-gold {
-    @apply bg-gold-400 text-navy-900 px-6 py-3 rounded-xl font-semibold 
-           hover:bg-gold-500 transition-all duration-200 shadow-md;
+    @apply bg-gold-400 text-navy-950 px-5 py-3 sm:px-6 rounded-full font-semibold
+           hover:bg-gold-500 transition-all duration-200 shadow-[0_14px_35px_rgba(156,113,54,0.24)];
   }
 
   .card {
-    @apply bg-white rounded-2xl shadow-md border border-gray-100 p-6;
+    @apply bg-white/95 rounded-2xl shadow-[0_18px_60px_rgba(47,41,38,0.08)]
+           border border-sand-200/80 p-4 sm:p-6;
   }
 
   .card-elevated {
-    @apply bg-white rounded-2xl shadow-lg border border-gray-50 p-6;
+    @apply bg-white rounded-[1.5rem] sm:rounded-[1.75rem] shadow-[0_24px_80px_rgba(47,41,38,0.12)]
+           border border-sand-200 p-5 sm:p-6;
   }
 
   .status-badge {
-    @apply inline-flex items-center px-3 py-1 rounded-full text-xs font-medium;
+    @apply inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold tracking-[0.01em];
+  }
+
+  .luxury-shell {
+    @apply min-h-screen bg-[radial-gradient(circle_at_top_left,rgba(185,147,84,0.18),transparent_28rem),linear-gradient(135deg,#0f0d0c_0%,#2f2926_52%,#463732_100%)];
+  }
+
+  .eyebrow {
+    @apply text-xs font-semibold uppercase tracking-[0.22em] text-gold-500;
   }
 }

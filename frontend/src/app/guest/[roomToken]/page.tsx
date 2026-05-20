@@ -13,7 +13,7 @@ type GuestContext = {
   guest_name: string;
   room_number: string;
   room_type: string;
-  bonvoy_tier: string;
+  loyalty_tier?: string;
   hotel_name: string;
   checkin_id: string;
   checkin_date: string;
@@ -32,6 +32,10 @@ type SubmissionResult = {
   summary: string;
   assigned_team: string;
   sla_minutes: number;
+  sla_due_at: string | null;
+  sla_status: string | null;
+  requires_escalation: boolean;
+  recovery_suggestions: string[];
   requires_tracking: boolean;
   tasks: { title: string; assigned_team: string; priority: string }[];
 };
@@ -98,7 +102,7 @@ export default function GuestPage() {
 
   if (view === 'loading') {
     return (
-      <div className="min-h-screen bg-navy-900 flex items-center justify-center">
+      <div className="luxury-shell flex items-center justify-center">
         <div className="text-center">
           <div className="w-12 h-12 border-4 border-gold-400 border-t-transparent rounded-full animate-spin mx-auto mb-4" />
           <p className="text-white">Loading your room...</p>
@@ -109,15 +113,15 @@ export default function GuestPage() {
 
   if (view === 'error') {
     return (
-      <div className="min-h-screen bg-navy-900 flex items-center justify-center p-4">
+      <div className="luxury-shell flex items-center justify-center p-4">
         <div className="card max-w-md w-full text-center">
-          <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
-            <svg className="w-8 h-8 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <div className="w-16 h-16 bg-merlot-50 rounded-full flex items-center justify-center mx-auto mb-4">
+            <svg className="w-8 h-8 text-merlot-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z" />
             </svg>
           </div>
-          <h2 className="text-xl font-semibold text-gray-900 mb-2">Unable to Connect</h2>
-          <p className="text-gray-600">{error}</p>
+          <h2 className="text-xl font-semibold text-navy-950 mb-2">Unable to Connect</h2>
+          <p className="text-navy-600">{error}</p>
         </div>
       </div>
     );
@@ -138,7 +142,13 @@ export default function GuestPage() {
   }
 
   if (view === 'apology' && result) {
-    return <GuestApology result={result} onBack={handleBackToForm} />;
+    return (
+      <GuestApology
+        result={result}
+        onBack={handleBackToForm}
+        onViewRequests={() => setView('my_requests')}
+      />
+    );
   }
 
   if (view === 'acknowledgement' && result) {

@@ -14,6 +14,7 @@ from app.schemas.guest import (
     TimelineEntry,
     TaskOut,
 )
+from app.services.experience_service import calculate_sla_state
 
 router = APIRouter()
 
@@ -38,7 +39,7 @@ def get_guest_context(room_token: str, db: Session = Depends(get_db)):
         guest_name=guest.full_name,
         room_number=room.room_number,
         room_type=room.room_type,
-        bonvoy_tier=guest.bonvoy_tier,
+        loyalty_tier=guest.loyalty_tier,
         hotel_name=room.hotel.hotel_name,
         checkin_id=checkin.checkin_id,
         checkin_date=checkin.checkin_date,
@@ -59,7 +60,6 @@ def get_active_cases(checkin_id: str, db: Session = Depends(get_db)):
         .filter(
             GuestCase.checkin_id == checkin_id,
             GuestCase.guest_visible == True,
-            GuestCase.status.notin_(["Closed"]),
         )
         .order_by(GuestCase.created_at.desc())
         .all()
@@ -68,6 +68,8 @@ def get_active_cases(checkin_id: str, db: Session = Depends(get_db)):
     result = []
     for c in cases:
         classification = c.message.classification if c.message else None
+        sla_state = calculate_sla_state(c, classification)
+        closure_feedback = _closure_feedback_payload(c)
         result.append(GuestCaseListItem(
             case_id=c.case_id,
             case_display_id=c.case_display_id,
@@ -78,6 +80,12 @@ def get_active_cases(checkin_id: str, db: Session = Depends(get_db)):
             created_at=c.created_at,
             resolved_at=c.resolved_at,
             sla_minutes=classification.sla_minutes if classification else None,
+            sla_due_at=sla_state["sla_due_at"],
+            sla_remaining_minutes=sla_state["sla_remaining_minutes"],
+            sla_status=sla_state["sla_status"],
+            sla_progress_percent=sla_state["sla_progress_percent"],
+            feedback_pending=c.status == "Resolved" and c.closure_feedback is None,
+            closure_feedback=closure_feedback,
         ))
 
     return result
@@ -92,6 +100,8 @@ def get_case_detail(case_id: str, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail="Case not found")
 
     classification = case.message.classification if case.message else None
+    sla_state = calculate_sla_state(case, classification)
+    closure_feedback = _closure_feedback_payload(case)
 
     return GuestCaseDetail(
         case_id=case.case_id,
@@ -105,6 +115,12 @@ def get_case_detail(case_id: str, db: Session = Depends(get_db)):
         created_at=case.created_at,
         resolved_at=case.resolved_at,
         sla_minutes=classification.sla_minutes if classification else None,
+        sla_due_at=sla_state["sla_due_at"],
+        sla_remaining_minutes=sla_state["sla_remaining_minutes"],
+        sla_status=sla_state["sla_status"],
+        sla_progress_percent=sla_state["sla_progress_percent"],
+        feedback_pending=case.status == "Resolved" and case.closure_feedback is None,
+        closure_feedback=closure_feedback,
         tasks=[
             TaskOut(
                 task_id=t.task_id,
@@ -135,3 +151,13 @@ def submit_closure_feedback(
 ):
     from app.services.case_service import submit_guest_closure_feedback
     return submit_guest_closure_feedback(db, case_id, payload)
+
+
+def _closure_feedback_payload(case: GuestCase):
+    if not case.closure_feedback:
+        return None
+    return {
+        "reaction_type": case.closure_feedback.reaction_type,
+        "comment": case.closure_feedback.comment,
+        "submitted_at": case.closure_feedback.submitted_at,
+    }

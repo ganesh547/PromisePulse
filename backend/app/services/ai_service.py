@@ -56,9 +56,37 @@ def mock_classify(text: str) -> dict:
             tasks=[],
         )
 
+    # Room/service issues should be treated as complaints even when phrased as
+    # requests, e.g. "I need the broken AC fixed".
+    if _is_complaint(lower):
+        category = _detect_category(lower)
+        team = _detect_team(lower, category)
+        severity = "Critical" if is_critical else ("High" if is_escalation else _detect_severity(lower))
+        sentiment = "Angry" if is_critical else ("Frustrated" if is_escalation or severity == "High" else "Negative")
+
+        tasks = [{"title": _generate_task_title(text, team), "assignedTeam": team, "priority": severity}]
+        if is_critical:
+            tasks.append({"title": "Duty manager follow-up", "assignedTeam": "Duty Manager", "priority": "Critical"})
+
+        return _build_result(
+            message_type="Complaint",
+            category=category,
+            sentiment=sentiment,
+            severity=severity,
+            urgency="Immediate" if is_critical else ("High" if severity == "High" else "Medium"),
+            summary=_generate_summary(text, "Complaint"),
+            recommended_action=_generate_action(text, team),
+            assigned_team=team,
+            sla_minutes=_get_sla(severity),
+            requires_tracking=True,
+            requires_escalation=is_critical or is_escalation or severity in ["High", "Critical"],
+            guest_response_type="acknowledgement",
+            tasks=tasks,
+        )
+
     if _is_negative_feedback(lower):
         return _build_result(
-            message_type="Feedback",
+            message_type="Complaint",
             category=_detect_category(lower),
             sentiment="Negative",
             severity="Medium",
@@ -93,33 +121,6 @@ def mock_classify(text: str) -> dict:
             tasks=[{"title": _generate_task_title(text, team), "assignedTeam": team, "priority": severity}],
         )
 
-    # Only classify as Complaint if complaint indicators are present
-    if _is_complaint(lower):
-        category = _detect_category(lower)
-        team = _detect_team(lower, category)
-        severity = "Critical" if is_critical else ("High" if is_escalation else _detect_severity(lower))
-        sentiment = "Angry" if is_critical else ("Frustrated" if is_escalation else "Negative")
-
-        tasks = [{"title": _generate_task_title(text, team), "assignedTeam": team, "priority": severity}]
-        if is_critical:
-            tasks.append({"title": "Duty manager follow-up", "assignedTeam": "Duty Manager", "priority": "Critical"})
-
-        return _build_result(
-            message_type="Complaint",
-            category=category,
-            sentiment=sentiment,
-            severity=severity,
-            urgency="Immediate" if is_critical else ("High" if severity == "High" else "Medium"),
-            summary=_generate_summary(text, "Complaint"),
-            recommended_action=_generate_action(text, team),
-            assigned_team=team,
-            sla_minutes=_get_sla(severity),
-            requires_tracking=True,
-            requires_escalation=is_critical or is_escalation or severity in ["High", "Critical"],
-            guest_response_type="acknowledgement",
-            tasks=tasks,
-        )
-
     # Default: Unclassified / general message — treat as neutral feedback
     return _build_result(
         message_type="Feedback",
@@ -141,7 +142,7 @@ def mock_classify(text: str) -> dict:
 def _is_positive_feedback(text: str) -> bool:
     positive_words = ["excellent", "great", "wonderful", "amazing", "love", "thank", "polite", "impressed", "beautiful", "perfect", "fantastic"]
     has_positive = any(w in text for w in positive_words)
-    negative_words = ["not", "don't", "didn't", "wasn't", "problem", "issue", "complaint"]
+    negative_words = ["not", "don't", "didn't", "wasn't", "problem", "issue", "complaint", "not working", "broken", "dirty", "bad", "poor"]
     has_negative = any(w in text for w in negative_words)
     return has_positive and not has_negative
 
@@ -155,7 +156,11 @@ def _is_negative_feedback(text: str) -> bool:
 
 
 def _is_request(text: str) -> bool:
-    request_indicators = ["please send", "can i get", "need", "want", "request", "bring me", "could you", "would you", "late checkout", "extra"]
+    request_indicators = [
+        "please send", "can i get", "need", "want", "request", "bring me",
+        "could you", "would you", "late checkout", "extra", "please bring",
+        "can you send", "need more", "send up",
+    ]
     return any(ind in text for ind in request_indicators)
 
 
@@ -184,22 +189,24 @@ def _is_complaint(text: str) -> bool:
         "angry", "frustrated", "annoyed", "waiting", "still",
         "nobody", "no one", "ignored", "rude", "bad", "poor",
         "doesn't work", "can't", "won't", "failed", "missing",
+        "no hot water", "no water", "toilet", "shower", "clogged",
+        "electricity", "power", "smoke", "unsafe", "allergy",
     ]
     return any(w in text for w in complaint_words)
 
 
 def _detect_category(text: str) -> str:
-    if any(w in text for w in ["towel", "clean", "housekeeping", "bed", "pillow", "sheets"]):
+    if any(w in text for w in ["towel", "clean", "housekeeping", "bed", "pillow", "sheets", "blanket", "linen", "dust", "dirty"]):
         return "Housekeeping"
-    if any(w in text for w in ["ac", "air conditioning", "cooling", "heating", "tv", "remote", "minibar", "fridge"]):
+    if any(w in text for w in ["ac", "air conditioning", "cooling", "heating", "tv", "remote", "minibar", "fridge", "amenity"]):
         return "In-Room Amenities"
-    if any(w in text for w in ["plumbing", "leak", "water", "broken", "maintenance", "repair", "light"]):
+    if any(w in text for w in ["plumbing", "leak", "water", "broken", "maintenance", "repair", "light", "toilet", "shower", "clogged", "electricity", "power"]):
         return "Maintenance"
-    if any(w in text for w in ["food", "breakfast", "dinner", "restaurant", "room service", "menu"]):
+    if any(w in text for w in ["food", "breakfast", "dinner", "restaurant", "room service", "menu", "lunch", "order"]):
         return "F&B"
-    if any(w in text for w in ["bill", "charge", "payment", "invoice"]):
+    if any(w in text for w in ["bill", "charge", "payment", "invoice", "refund"]):
         return "Billing"
-    if any(w in text for w in ["staff", "reception", "front desk", "rude", "service"]):
+    if any(w in text for w in ["staff", "reception", "front desk", "rude", "service", "key card", "keycard"]):
         return "Staff Service"
     if any(w in text for w in ["noise", "loud", "party", "disturb"]):
         return "Noise"
@@ -230,10 +237,10 @@ def _detect_team(text: str, category: str) -> str:
 
 
 def _detect_severity(text: str) -> str:
-    high_words = ["not working", "broken", "urgent", "immediately", "impossible", "unbearable"]
+    high_words = ["not working", "broken", "urgent", "immediately", "impossible", "unbearable", "no water", "no hot water", "unsafe", "smoke"]
     if any(w in text.lower() for w in high_words):
         return "High"
-    medium_words = ["uncomfortable", "inconvenient", "waiting", "slow", "not cooling"]
+    medium_words = ["uncomfortable", "inconvenient", "waiting", "slow", "not cooling", "dirty", "leak", "noise", "missing"]
     if any(w in text.lower() for w in medium_words):
         return "Medium"
     return "Low"
