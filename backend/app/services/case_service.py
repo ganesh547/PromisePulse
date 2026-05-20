@@ -85,11 +85,23 @@ def submit_guest_closure_feedback(
     )
     db.add(feedback)
 
-    case.status = "Closed"
-    case.closed_at = datetime.utcnow()
-
-    _add_timeline(db, case.case_id, "Closed", f"Guest feedback: {payload.reaction_type}", visible_to_guest=True)
-    _add_audit(db, case.case_id, f"Guest submitted closure feedback: {payload.reaction_type}", "Guest")
+    if payload.reaction_type == "not_satisfied":
+        case.status = "Escalated"
+        case.assigned_team = "Duty Manager"
+        case.closed_at = None
+        _add_timeline(
+            db,
+            case.case_id,
+            "Reopened from guest feedback",
+            payload.comment or "Guest was not satisfied with the resolution.",
+            visible_to_guest=True,
+        )
+        _add_audit(db, case.case_id, "Guest feedback reopened and escalated case", "Guest")
+    else:
+        case.status = "Closed"
+        case.closed_at = datetime.utcnow()
+        _add_timeline(db, case.case_id, "Closed", f"Guest feedback: {payload.reaction_type}", visible_to_guest=True)
+        _add_audit(db, case.case_id, f"Guest submitted closure feedback: {payload.reaction_type}", "Guest")
 
     db.commit()
 

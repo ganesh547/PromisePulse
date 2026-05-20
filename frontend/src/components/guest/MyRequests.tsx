@@ -178,7 +178,7 @@ export default function MyRequests({ checkinId, guestName, onBack }: Props) {
                       <p className="font-semibold text-gray-900 text-sm">
                         Case #{c.case_display_id}
                       </p>
-                      <span className={`status-badge ${getStatusColor(c.status)}`}>
+                      <span className="status-badge bg-blue-100 text-blue-800">
                         {c.status}
                       </span>
                     </div>
@@ -196,7 +196,7 @@ export default function MyRequests({ checkinId, guestName, onBack }: Props) {
                         </div>
                         {c.sla_minutes > 0 && (
                           <>
-                            <div className="w-px h-10 bg-gray-200 mx-4" />
+                            <div className="w-px h-10 bg-blue-300 mx-4" />
                             <div className="flex-1 text-right">
                               <p className="text-xs text-gray-500">ETA / SLA</p>
                               <p className="text-sm font-medium text-gray-900">
@@ -227,7 +227,7 @@ export default function MyRequests({ checkinId, guestName, onBack }: Props) {
                   {/* Timeline - always visible for active cases, click to expand for resolved */}
                   {(showTimeline || (tab === 'resolved' && expandedCase === c.case_id && detail)) && (
                     <div className="px-4 pb-4">
-                      <div className="border-t border-gray-100 pt-4">
+                      <div className="border-t-2 border-blue-300 pt-4">
                         {/* Timeline */}
                         <div className="space-y-0">
                           {detail.timeline && detail.timeline.map((entry: any, idx: number) => {

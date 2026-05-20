@@ -328,6 +328,7 @@ export default function FrontDeskPage() {
                     <th className="text-left py-3 px-3 font-medium text-gray-600">Room</th>
                     <th className="text-left py-3 px-3 font-medium text-gray-600">Type</th>
                     <th className="text-left py-3 px-3 font-medium text-gray-600">Checked In</th>
+                    <th className="text-left py-3 px-3 font-medium text-gray-600">Links</th>
                     <th className="text-right py-3 px-3 font-medium text-gray-600">Action</th>
                   </tr>
                 </thead>
@@ -340,6 +341,22 @@ export default function FrontDeskPage() {
                       <td className="py-3 px-3 text-gray-500">{ci.room_type || '-'}</td>
                       <td className="py-3 px-3 text-gray-500">
                         {ci.checkin_date ? new Date(ci.checkin_date).toLocaleDateString() : '-'}
+                      </td>
+                      <td className="py-3 px-3">
+                        <div className="flex flex-col gap-1">
+                          <Link
+                            href={`/room/${ci.room_number}`}
+                            className="px-2 py-1 bg-navy-50 border border-navy-200 text-navy-700 text-xs font-medium rounded text-center hover:bg-navy-100 transition-colors"
+                          >
+                            QR Card
+                          </Link>
+                          <Link
+                            href={`/guest/GH-RM-${ci.room_number}-QR`}
+                            className="px-2 py-1 bg-green-50 border border-green-200 text-green-700 text-xs font-medium rounded text-center hover:bg-green-100 transition-colors"
+                          >
+                            Guest Page
+                          </Link>
+                        </div>
                       </td>
                       <td className="py-3 px-3 text-right">
                         <button
@@ -354,7 +371,7 @@ export default function FrontDeskPage() {
                   ))}
                   {filteredCheckins.length === 0 && (
                     <tr>
-                      <td colSpan={6} className="py-6 text-center text-gray-400 text-sm">
+                      <td colSpan={7} className="py-6 text-center text-gray-400 text-sm">
                         No guests match &ldquo;{searchCheckin}&rdquo;
                       </td>
                     </tr>

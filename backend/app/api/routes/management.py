@@ -14,6 +14,11 @@ from app.schemas.management import (
     TaskDetail,
     TimelineDetail,
 )
+from app.services.experience_service import (
+    build_recovery_suggestions,
+    calculate_sla_state,
+    escalation_reason,
+)
 
 router = APIRouter()
 
@@ -41,6 +46,7 @@ def list_cases(
         checkin = db.query(CheckIn).filter(CheckIn.checkin_id == c.checkin_id).first()
         guest = db.query(Guest).filter(Guest.guest_id == checkin.guest_id).first() if checkin else None
         room = db.query(Room).filter(Room.room_id == checkin.room_id).first() if checkin else None
+        sla_state = calculate_sla_state(c, classification)
 
         if severity and classification and classification.severity != severity:
             continue
@@ -55,6 +61,11 @@ def list_cases(
             sentiment=classification.sentiment if classification else None,
             severity=classification.severity if classification else None,
             sla_minutes=classification.sla_minutes if classification else None,
+            sla_due_at=sla_state["sla_due_at"],
+            sla_remaining_minutes=sla_state["sla_remaining_minutes"],
+            sla_status=sla_state["sla_status"],
+            sla_progress_percent=sla_state["sla_progress_percent"],
+            requires_escalation=classification.requires_escalation if classification else False,
             assigned_team=c.assigned_team,
             status=c.status,
             created_at=c.created_at,
@@ -76,6 +87,7 @@ def get_case_detail(case_id: str, db: Session = Depends(get_db)):
     checkin = db.query(CheckIn).filter(CheckIn.checkin_id == case.checkin_id).first()
     guest = db.query(Guest).filter(Guest.guest_id == checkin.guest_id).first() if checkin else None
     room = db.query(Room).filter(Room.room_id == checkin.room_id).first() if checkin else None
+    sla_state = calculate_sla_state(case, classification)
 
     closure = None
     if case.closure_feedback:
@@ -90,7 +102,7 @@ def get_case_detail(case_id: str, db: Session = Depends(get_db)):
         case_display_id=case.case_display_id,
         room_number=room.room_number if room else "N/A",
         guest_name=guest.full_name if guest else "Unknown",
-        bonvoy_tier=guest.bonvoy_tier if guest else None,
+        loyalty_tier=guest.loyalty_tier if guest else None,
         message_text=msg.message_text if msg else "",
         message_type=classification.message_type if classification else "Unknown",
         category=classification.category if classification else None,
@@ -99,8 +111,15 @@ def get_case_detail(case_id: str, db: Session = Depends(get_db)):
         urgency=classification.urgency if classification else None,
         summary=classification.summary if classification else None,
         recommended_action=classification.recommended_action if classification else None,
+        recovery_suggestions=build_recovery_suggestions(classification, guest),
+        requires_escalation=classification.requires_escalation if classification else False,
+        escalation_reason=escalation_reason(classification),
         assigned_team=case.assigned_team,
         sla_minutes=classification.sla_minutes if classification else None,
+        sla_due_at=sla_state["sla_due_at"],
+        sla_remaining_minutes=sla_state["sla_remaining_minutes"],
+        sla_status=sla_state["sla_status"],
+        sla_progress_percent=sla_state["sla_progress_percent"],
         status=case.status,
         created_at=case.created_at,
         resolved_at=case.resolved_at,

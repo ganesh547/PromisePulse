@@ -54,3 +54,45 @@ export function getSentimentColor(sentiment: string) {
   };
   return colors[sentiment] || 'bg-gray-100 text-gray-800';
 }
+
+export function formatRemainingMinutes(minutes: number | null) {
+  if (!minutes || minutes <= 0) return 'Overdue';
+  if (minutes < 60) return `${minutes}m remaining`;
+  const hours = Math.floor(minutes / 60);
+  const mins = minutes % 60;
+  return mins > 0 ? `${hours}h ${mins}m remaining` : `${hours}h remaining`;
+}
+
+export function getSLAStatusColor(status: string | number | null) {
+  if (typeof status === 'number') {
+    if (status <= 0) return 'bg-red-100 text-red-700';
+    if (status <= 15) return 'bg-orange-100 text-orange-700';
+    if (status <= 30) return 'bg-yellow-100 text-yellow-700';
+    return 'bg-green-100 text-green-700';
+  }
+  const colors: Record<string, string> = {
+    met: 'bg-green-100 text-green-700',
+    on_track: 'bg-green-100 text-green-700',
+    at_risk: 'bg-orange-100 text-orange-700',
+    missed: 'bg-red-100 text-red-700',
+    breached: 'bg-red-100 text-red-700',
+  };
+  return colors[status as string] || 'bg-gray-100 text-gray-700';
+}
+
+export function getSLAStatusLabel(status: string | number | null) {
+  if (typeof status === 'number') {
+    if (status <= 0) return 'SLA Breached';
+    if (status <= 15) return 'At Risk';
+    if (status <= 30) return 'Warning';
+    return 'On Track';
+  }
+  const labels: Record<string, string> = {
+    met: 'Met',
+    on_track: 'On Track',
+    at_risk: 'At Risk',
+    missed: 'Missed',
+    breached: 'Breached',
+  };
+  return labels[status as string] || String(status || 'Unknown');
+}
