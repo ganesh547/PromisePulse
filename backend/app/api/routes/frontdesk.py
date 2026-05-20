@@ -40,7 +40,7 @@ def search_guests(q: str = "", db: Session = Depends(get_db)):
         GuestLookupResponse(
             guest_id=g.guest_id,
             full_name=g.full_name,
-            bonvoy_tier=g.bonvoy_tier,
+            bonvoy_tier=g.loyalty_tier,
             email=g.email,
             mobile_number=g.mobile_number,
         )
@@ -61,7 +61,7 @@ def get_active_checkins(db: Session = Depends(get_db)):
                 ActiveCheckinItem(
                     checkin_id=ci.checkin_id,
                     guest_name=guest.full_name,
-                    bonvoy_tier=guest.bonvoy_tier,
+                    bonvoy_tier=guest.loyalty_tier,
                     room_number=room.room_number,
                     room_type=room.room_type,
                     checkin_date=ci.checkin_date,
@@ -83,7 +83,7 @@ def process_checkin(payload: CheckInRequest, db: Session = Depends(get_db)):
         guest = Guest(
             guest_id=generate_uuid(),
             full_name=payload.guest_full_name,
-            bonvoy_tier=random.choice(MEMBERSHIP_TIERS),
+            loyalty_tier=random.choice(MEMBERSHIP_TIERS),
         )
         db.add(guest)
         db.flush()
@@ -128,9 +128,9 @@ def process_checkin(payload: CheckInRequest, db: Session = Depends(get_db)):
         checkin_id=new_checkin.checkin_id,
         room_number=room.room_number,
         guest_full_name=guest.full_name,
-        bonvoy_tier=guest.bonvoy_tier,
+        bonvoy_tier=guest.loyalty_tier,
         status=new_checkin.status,
-        message=f"Guest {guest.full_name} ({guest.bonvoy_tier or 'Member'}) checked into Room {room.room_number} successfully.",
+        message=f"Guest {guest.full_name} ({guest.loyalty_tier or 'Member'}) checked into Room {room.room_number} successfully.",
     )
 
 

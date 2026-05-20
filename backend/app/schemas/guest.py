@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 from typing import Optional, List
 from datetime import datetime
 
@@ -8,7 +8,7 @@ class GuestContextResponse(BaseModel):
     guest_name: str
     room_number: str
     room_type: str
-    loyalty_tier: Optional[str] = None
+    bonvoy_tier: Optional[str] = None
     hotel_name: str
     checkin_id: str
     checkin_date: datetime
@@ -47,12 +47,8 @@ class MessageSubmitResponse(BaseModel):
     summary: Optional[str] = None
     assigned_team: Optional[str] = None
     sla_minutes: Optional[int] = None
-    sla_due_at: Optional[datetime] = None
-    sla_status: Optional[str] = None
-    requires_escalation: bool = False
-    recovery_suggestions: List[str] = Field(default_factory=list)
     requires_tracking: bool = False
-    tasks: List[TaskBrief] = Field(default_factory=list)
+    tasks: List[TaskBrief] = []
 
 
 # --- Guest Cases ---
@@ -72,12 +68,6 @@ class GuestCaseListItem(BaseModel):
     created_at: datetime
     resolved_at: Optional[datetime] = None
     sla_minutes: Optional[int] = None
-    sla_due_at: Optional[datetime] = None
-    sla_remaining_minutes: Optional[int] = None
-    sla_status: Optional[str] = None
-    sla_progress_percent: int = 0
-    feedback_pending: bool = False
-    closure_feedback: Optional[dict] = None
 
 
 class GuestCaseDetail(BaseModel):
@@ -92,14 +82,8 @@ class GuestCaseDetail(BaseModel):
     created_at: datetime
     resolved_at: Optional[datetime] = None
     sla_minutes: Optional[int] = None
-    sla_due_at: Optional[datetime] = None
-    sla_remaining_minutes: Optional[int] = None
-    sla_status: Optional[str] = None
-    sla_progress_percent: int = 0
-    feedback_pending: bool = False
-    closure_feedback: Optional[dict] = None
-    tasks: List[TaskOut] = Field(default_factory=list)
-    timeline: List[TimelineEntry] = Field(default_factory=list)
+    tasks: List[TaskOut] = []
+    timeline: List[TimelineEntry] = []
 
 
 # --- Closure Feedback ---

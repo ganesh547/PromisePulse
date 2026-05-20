@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 from typing import Optional, List
 from datetime import datetime
 
@@ -13,11 +13,6 @@ class ManagementCaseListItem(BaseModel):
     sentiment: Optional[str] = None
     severity: Optional[str] = None
     sla_minutes: Optional[int] = None
-    sla_due_at: Optional[datetime] = None
-    sla_remaining_minutes: Optional[int] = None
-    sla_status: Optional[str] = None
-    sla_progress_percent: int = 0
-    requires_escalation: bool = False
     assigned_team: Optional[str] = None
     status: str
     created_at: datetime
@@ -44,7 +39,7 @@ class ManagementCaseDetail(BaseModel):
     case_display_id: str
     room_number: str
     guest_name: str
-    loyalty_tier: Optional[str] = None
+    bonvoy_tier: Optional[str] = None
     message_text: str
     message_type: str
     category: Optional[str] = None
@@ -53,21 +48,14 @@ class ManagementCaseDetail(BaseModel):
     urgency: Optional[str] = None
     summary: Optional[str] = None
     recommended_action: Optional[str] = None
-    recovery_suggestions: List[str] = Field(default_factory=list)
-    requires_escalation: bool = False
-    escalation_reason: Optional[str] = None
     assigned_team: Optional[str] = None
     sla_minutes: Optional[int] = None
-    sla_due_at: Optional[datetime] = None
-    sla_remaining_minutes: Optional[int] = None
-    sla_status: Optional[str] = None
-    sla_progress_percent: int = 0
     status: str
     created_at: datetime
     resolved_at: Optional[datetime] = None
     closed_at: Optional[datetime] = None
-    tasks: List[TaskDetail] = Field(default_factory=list)
-    timeline: List[TimelineDetail] = Field(default_factory=list)
+    tasks: List[TaskDetail] = []
+    timeline: List[TimelineDetail] = []
     closure_feedback: Optional[dict] = None
 
 
@@ -122,7 +110,7 @@ class CheckoutValidationResponse(BaseModel):
     has_open_tickets: bool
     open_ticket_count: int
     payment_blocked: bool
-    open_cases: List[dict] = Field(default_factory=list)
+    open_cases: List[dict] = []
 
 
 class CheckoutCompleteResponse(BaseModel):
