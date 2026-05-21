@@ -1,22 +1,247 @@
-"""AI classification service with mock fallback for offline/hackathon demos."""
+"""
+AI classification service with multiple provider support.
+
+Providers:
+  - mock:      Rule-based classifier (offline demos, no external deps)
+  - lmstudio:  LM Studio local server (OpenAI-compatible API at localhost:1234)
+  - openai:    OpenAI API (GPT-4o-mini, GPT-4o, etc.)
+  - bedrock:   AWS Bedrock (Claude, Llama, Mistral via boto3)
+"""
 import re
+import json
+import logging
 from app.core.config import settings
 from app.core.constants import CRITICAL_KEYWORDS, ESCALATION_KEYWORDS
 
+logger = logging.getLogger(__name__)
+
+CLASSIFICATION_PROMPT = """You are an AI assistant for a hotel guest experience platform called PromisePulse.
+Classify the following guest message and return ONLY valid JSON with these exact fields:
+- messageType: "Request" | "Complaint" | "Concern" | "Feedback"
+- category: "Housekeeping" | "In-Room Amenities" | "Maintenance" | "F&B" | "Kitchen Service" | "Billing" | "Staff Service" | "Noise" | "Wi-Fi" | "Other"
+- sentiment: "Positive" | "Neutral" | "Negative" | "Frustrated" | "Angry" | "Worried"
+- severity: "Low" | "Medium" | "High" | "Critical"
+- urgency: "Low" | "Medium" | "High" | "Immediate"
+- summary: short operational summary (1 sentence)
+- recommendedAction: what hotel staff should do (1 sentence)
+- assignedTeam: "Housekeeping" | "Engineering" | "Front Desk" | "Guest Relations" | "F&B" | "Kitchen" | "Duty Manager"
+- slaMinutes: integer based on category and severity:
+    * Housekeeping: 30 mins
+    * In-Room Amenities: 15 mins
+    * Wi-Fi: 15 mins
+    * Staff Service: 15 mins
+    * Maintenance: 120 mins (2 hrs)
+    * Kitchen Service / F&B: 120 mins (2 hrs)
+    * Low criticality (any category): 180 mins
+    * Critical severity: 15 mins (override)
+    * High severity: 30 mins (override)
+- requiresTracking: boolean
+- requiresEscalation: boolean
+- guestResponseType: "thank_you" | "apology" | "acknowledgement"
+    * Use "apology" if the guest is using profanity, slang, curses, or is clearly very upset/angry
+    * Use "thank_you" for positive feedback
+    * Use "acknowledgement" for neutral requests and complaints
+- tasks: array of objects with fields: title (string), assignedTeam (string), priority (string)
+
+IMPORTANT: If the guest message contains profanity, slang, abusive language, or curses:
+- Set sentiment to "Angry" or "Frustrated"
+- Set guestResponseType to "apology" (we sincerely apologize for their experience)
+- Set requiresEscalation to true
+- Severity should be at least "High"
+
+Guest message: "{message}"
+
+Return ONLY the JSON object. No markdown, no explanation, no additional text."""
+
 
 def classify_message(message_text: str) -> dict:
-    """Classify a guest message. Uses mock classification for hackathon MVP."""
-    if settings.AI_MOCK_MODE:
-        return mock_classify(message_text)
+    """Classify a guest message using the configured AI provider."""
+    provider = settings.AI_PROVIDER.lower()
+
+    # Legacy backward compat
+    if settings.AI_MOCK_MODE and provider not in ("lmstudio", "openai", "bedrock"):
+        provider = "mock"
+
+    dispatch = {
+        "mock": _classify_mock,
+        "lmstudio": _classify_lmstudio,
+        "openai": _classify_openai,
+        "bedrock": _classify_bedrock,
+    }
+
+    classify_fn = dispatch.get(provider, _classify_mock)
+
+    try:
+        result = classify_fn(message_text)
+        if result and "messageType" in result:
+            return result
+    except Exception as e:
+        logger.error(f"AI provider '{provider}' failed: {e}. Falling back to mock.")
+
+    return _classify_mock(message_text)
+
+
+# ---------------------------------------------------------------------------
+# Provider: LM Studio (OpenAI-compatible local server)
+# ---------------------------------------------------------------------------
+def _classify_lmstudio(text: str) -> dict:
+    """Call LM Studio's OpenAI-compatible endpoint."""
+    import httpx
+
+    response = httpx.post(
+        f"{settings.LMSTUDIO_BASE_URL}/chat/completions",
+        json={
+            "model": settings.LMSTUDIO_MODEL,
+            "messages": [
+                {"role": "system", "content": "You are a hotel guest message classifier. Always respond with valid JSON only."},
+                {"role": "user", "content": CLASSIFICATION_PROMPT.format(message=text)},
+            ],
+            "temperature": 0.1,
+            "max_tokens": 800,
+        },
+        timeout=30.0,
+    )
+    response.raise_for_status()
+    data = response.json()
+    content = data["choices"][0]["message"]["content"]
+    return _parse_json_response(content)
+
+
+# ---------------------------------------------------------------------------
+# Provider: OpenAI API
+# ---------------------------------------------------------------------------
+def _classify_openai(text: str) -> dict:
+    """Call OpenAI API (GPT-4o-mini or similar)."""
+    import httpx
+
+    if not settings.OPENAI_API_KEY:
+        raise ValueError("OPENAI_API_KEY not configured")
+
+    response = httpx.post(
+        f"{settings.OPENAI_BASE_URL}/chat/completions",
+        headers={
+            "Authorization": f"Bearer {settings.OPENAI_API_KEY}",
+            "Content-Type": "application/json",
+        },
+        json={
+            "model": settings.OPENAI_MODEL,
+            "messages": [
+                {"role": "system", "content": "You are a hotel guest message classifier. Always respond with valid JSON only."},
+                {"role": "user", "content": CLASSIFICATION_PROMPT.format(message=text)},
+            ],
+            "temperature": 0.1,
+            "max_tokens": 800,
+        },
+        timeout=30.0,
+    )
+    response.raise_for_status()
+    data = response.json()
+    content = data["choices"][0]["message"]["content"]
+    return _parse_json_response(content)
+
+
+# ---------------------------------------------------------------------------
+# Provider: AWS Bedrock (Claude, Llama, Mistral)
+# ---------------------------------------------------------------------------
+def _classify_bedrock(text: str) -> dict:
+    """Call AWS Bedrock using boto3."""
+    import boto3
+
+    session_kwargs = {"region_name": settings.AWS_REGION}
+    if settings.AWS_ACCESS_KEY_ID and settings.AWS_SECRET_ACCESS_KEY:
+        session_kwargs["aws_access_key_id"] = settings.AWS_ACCESS_KEY_ID
+        session_kwargs["aws_secret_access_key"] = settings.AWS_SECRET_ACCESS_KEY
+
+    client = boto3.client("bedrock-runtime", **session_kwargs)
+
+    prompt_content = CLASSIFICATION_PROMPT.format(message=text)
+    model_id = settings.BEDROCK_MODEL_ID
+
+    # Anthropic Claude models use the Messages API
+    if "anthropic" in model_id:
+        body = json.dumps({
+            "anthropic_version": "bedrock-2023-05-31",
+            "max_tokens": 800,
+            "temperature": 0.1,
+            "messages": [
+                {"role": "user", "content": prompt_content}
+            ],
+        })
+    # Meta Llama models
+    elif "meta" in model_id:
+        body = json.dumps({
+            "prompt": f"<s>[INST] {prompt_content} [/INST]",
+            "max_gen_len": 800,
+            "temperature": 0.1,
+        })
+    # Mistral models
+    elif "mistral" in model_id:
+        body = json.dumps({
+            "prompt": f"<s>[INST] {prompt_content} [/INST]",
+            "max_tokens": 800,
+            "temperature": 0.1,
+        })
     else:
-        return ollama_classify(message_text)
+        # Generic fallback
+        body = json.dumps({
+            "inputText": prompt_content,
+            "textGenerationConfig": {"maxTokenCount": 800, "temperature": 0.1},
+        })
+
+    response = client.invoke_model(
+        modelId=model_id,
+        contentType="application/json",
+        accept="application/json",
+        body=body,
+    )
+
+    response_body = json.loads(response["body"].read())
+
+    # Extract text based on model type
+    if "anthropic" in model_id:
+        content = response_body["content"][0]["text"]
+    elif "meta" in model_id:
+        content = response_body.get("generation", "")
+    elif "mistral" in model_id:
+        content = response_body.get("outputs", [{}])[0].get("text", "")
+    else:
+        content = response_body.get("results", [{}])[0].get("outputText", "")
+
+    return _parse_json_response(content)
 
 
+# ---------------------------------------------------------------------------
+# Provider: Mock (rule-based, offline)
+# ---------------------------------------------------------------------------
+def _classify_mock(text: str) -> dict:
+    """Rule-based mock classifier for deterministic demo results."""
+    return mock_classify(text)
+
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+def _parse_json_response(content: str) -> dict:
+    """Extract JSON from LLM response, handling markdown code blocks."""
+    content = content.strip()
+    # Remove markdown code blocks if present
+    if content.startswith("```"):
+        content = re.sub(r'^```(?:json)?\s*', '', content)
+        content = re.sub(r'\s*```$', '', content)
+    # Find JSON object
+    json_match = re.search(r'\{.*\}', content, re.DOTALL)
+    if json_match:
+        return json.loads(json_match.group())
+    raise ValueError(f"No valid JSON found in response: {content[:200]}")
+
+
+# ===========================================================================
+# Mock classifier (unchanged from original)
+# ===========================================================================
 def mock_classify(text: str) -> dict:
     """Rule-based mock classifier for deterministic demo results."""
     lower = text.lower().strip()
 
-    # Handle greetings, short/ambiguous messages that aren't actionable
     if _is_greeting_or_ambiguous(lower):
         return _build_result(
             message_type="Feedback",
@@ -34,11 +259,32 @@ def mock_classify(text: str) -> dict:
             tasks=[],
         )
 
-    # Check for critical keywords
+    # Detect profanity/slang/curses — escalate with apology
+    if _has_profanity(lower):
+        category = _detect_category(lower)
+        team = _detect_team(lower, category)
+        return _build_result(
+            message_type="Complaint",
+            category=category,
+            sentiment="Angry",
+            severity="High",
+            urgency="Immediate",
+            summary=f"Guest is extremely upset and using strong language — immediate attention required",
+            recommended_action=f"Duty Manager to personally reach out and resolve. Assign {team} for technical resolution.",
+            assigned_team="Duty Manager",
+            sla_minutes=15,
+            requires_tracking=True,
+            requires_escalation=True,
+            guest_response_type="apology",
+            tasks=[
+                {"title": "Duty Manager personal follow-up with guest", "assignedTeam": "Duty Manager", "priority": "Critical"},
+                {"title": _generate_task_title(text, team), "assignedTeam": team, "priority": "High"},
+            ],
+        )
+
     is_critical = any(kw in lower for kw in CRITICAL_KEYWORDS)
     is_escalation = any(kw in lower for kw in ESCALATION_KEYWORDS)
 
-    # Determine message type and sentiment
     if _is_positive_feedback(lower):
         return _build_result(
             message_type="Feedback",
@@ -86,14 +332,13 @@ def mock_classify(text: str) -> dict:
             summary=_generate_summary(text, "Request"),
             recommended_action=_generate_action(text, team),
             assigned_team=team,
-            sla_minutes=_get_sla(severity),
+            sla_minutes=_get_sla(severity, category),
             requires_tracking=True,
             requires_escalation=is_critical or is_escalation,
             guest_response_type="acknowledgement",
             tasks=[{"title": _generate_task_title(text, team), "assignedTeam": team, "priority": severity}],
         )
 
-    # Only classify as Complaint if complaint indicators are present
     if _is_complaint(lower):
         category = _detect_category(lower)
         team = _detect_team(lower, category)
@@ -113,14 +358,13 @@ def mock_classify(text: str) -> dict:
             summary=_generate_summary(text, "Complaint"),
             recommended_action=_generate_action(text, team),
             assigned_team=team,
-            sla_minutes=_get_sla(severity),
+            sla_minutes=_get_sla(severity, category),
             requires_tracking=True,
             requires_escalation=is_critical or is_escalation or severity in ["High", "Critical"],
             guest_response_type="acknowledgement",
             tasks=tasks,
         )
 
-    # Default: Unclassified / general message — treat as neutral feedback
     return _build_result(
         message_type="Feedback",
         category=_detect_category(lower) or "Other",
@@ -130,7 +374,7 @@ def mock_classify(text: str) -> dict:
         summary=f"General guest message: {text[:80]}",
         recommended_action="Review message and respond if needed",
         assigned_team="Guest Relations",
-        sla_minutes=480,
+        sla_minutes=_get_sla("Low", _detect_category(lower) or "Other"),
         requires_tracking=False,
         requires_escalation=False,
         guest_response_type="acknowledgement",
@@ -155,26 +399,34 @@ def _is_negative_feedback(text: str) -> bool:
 
 
 def _is_request(text: str) -> bool:
-    request_indicators = ["please send", "can i get", "need", "want", "request", "bring me", "could you", "would you", "late checkout", "extra"]
+    request_indicators = ["please send", "can i get", "need", "want", "request", "bring me", "could you", "would you", "late checkout", "extra", "order food", "order room service", "send me", "arrange"]
     return any(ind in text for ind in request_indicators)
 
 
 def _is_greeting_or_ambiguous(text: str) -> bool:
-    """Detect messages that are too short, greetings, or don't contain actionable content."""
     greetings = ["hi", "hello", "hey", "good morning", "good evening", "good night",
                  "good afternoon", "thanks", "thank you", "ok", "okay", "bye",
                  "how are you", "namaste", "hola"]
-    # Exact match or very short
     if text in greetings or len(text) < 5:
         return True
-    # Starts with greeting and is short (under 15 chars)
     if any(text.startswith(g) for g in greetings) and len(text) < 15:
         return True
     return False
 
 
+def _has_profanity(text: str) -> bool:
+    """Detect profanity, slang, curses, and abusive language."""
+    profanity_words = [
+        "fuck", "shit", "damn", "hell", "ass", "bitch", "crap", "bastard",
+        "wtf", "stfu", "idiot", "stupid", "dumb", "moron", "useless",
+        "pathetic", "disgusting", "trash", "garbage", "scam",
+        "bullshit", "bloody", "suck", "sucks", "piss", "freaking",
+        "incompetent", "joke", "clown", "fraud",
+    ]
+    return any(w in text for w in profanity_words)
+
+
 def _is_complaint(text: str) -> bool:
-    """Check if the message has complaint/concern indicators."""
     complaint_words = [
         "not working", "broken", "problem", "issue", "complaint",
         "uncomfortable", "not cooling", "dirty", "stain", "smell",
@@ -195,7 +447,9 @@ def _detect_category(text: str) -> str:
         return "In-Room Amenities"
     if any(w in text for w in ["plumbing", "leak", "water", "broken", "maintenance", "repair", "light"]):
         return "Maintenance"
-    if any(w in text for w in ["food", "breakfast", "dinner", "restaurant", "room service", "menu"]):
+    if any(w in text for w in ["order food", "room service", "menu", "hungry", "meal", "lunch", "dinner order", "breakfast order"]):
+        return "Kitchen Service"
+    if any(w in text for w in ["food", "breakfast", "dinner", "restaurant"]):
         return "F&B"
     if any(w in text for w in ["bill", "charge", "payment", "invoice"]):
         return "Billing"
@@ -218,6 +472,7 @@ def _detect_team(text: str, category: str) -> str:
         "In-Room Amenities": "Engineering",
         "Maintenance": "Engineering",
         "F&B": "F&B",
+        "Kitchen Service": "F&B",
         "Billing": "Front Desk",
         "Staff Service": "Front Desk",
         "Noise": "Front Desk",
@@ -239,9 +494,33 @@ def _detect_severity(text: str) -> str:
     return "Low"
 
 
-def _get_sla(severity: str) -> int:
-    sla_map = {"Critical": 15, "High": 30, "Medium": 120, "Low": 480}
-    return sla_map.get(severity, 120)
+def _get_sla(severity: str, category: str = "") -> int:
+    """Get SLA in minutes based on severity and category."""
+    # Severity overrides for critical/high
+    if severity == "Critical":
+        return 15
+    if severity == "High":
+        return 30
+
+    # Category-based SLAs for medium/low
+    category_sla = {
+        "Housekeeping": 30,
+        "In-Room Amenities": 15,
+        "Wi-Fi": 15,
+        "Staff Service": 15,
+        "Maintenance": 120,
+        "Kitchen Service": 120,
+        "F&B": 120,
+    }
+
+    if category in category_sla:
+        return category_sla[category]
+
+    # Default for low criticality
+    if severity == "Low":
+        return 180
+
+    return 120
 
 
 def _generate_summary(text: str, msg_type: str) -> str:
@@ -263,50 +542,6 @@ def _generate_task_title(text: str, team: str) -> str:
     if "smell" in text.lower():
         return "Inspect room for odor source and deep clean"
     return f"Address guest {text[:30].lower().strip()}..."
-
-
-def ollama_classify(text: str) -> dict:
-    """Call Ollama for AI classification (for production/live demos)."""
-    import httpx
-    import json
-
-    prompt = f"""You are an AI assistant for a hotel guest experience platform.
-Classify the following guest message and return ONLY valid JSON with these fields:
-- messageType: "Request" | "Complaint" | "Concern" | "Feedback"
-- category: "Housekeeping" | "In-Room Amenities" | "Maintenance" | "F&B" | "Billing" | "Staff Service" | "Noise" | "Wi-Fi" | "Other"
-- sentiment: "Positive" | "Neutral" | "Negative" | "Frustrated" | "Angry" | "Worried"
-- severity: "Low" | "Medium" | "High" | "Critical"
-- urgency: "Low" | "Medium" | "High" | "Immediate"
-- summary: short operational summary (1 sentence)
-- recommendedAction: what hotel staff should do
-- assignedTeam: "Housekeeping" | "Engineering" | "Front Desk" | "Guest Relations" | "F&B" | "Duty Manager"
-- slaMinutes: integer (15 for critical, 30 for high, 120 for medium, 480 for low)
-- requiresTracking: boolean
-- requiresEscalation: boolean
-- guestResponseType: "thank_you" | "apology" | "acknowledgement"
-- tasks: array of objects with title, assignedTeam, priority
-
-Guest message: "{text}"
-
-Return ONLY the JSON object, no other text."""
-
-    try:
-        response = httpx.post(
-            f"{settings.OLLAMA_BASE_URL}/api/generate",
-            json={"model": settings.OLLAMA_MODEL, "prompt": prompt, "stream": False},
-            timeout=30.0,
-        )
-        result = response.json()
-        generated = result.get("response", "")
-        # Parse JSON from response
-        json_match = re.search(r'\{.*\}', generated, re.DOTALL)
-        if json_match:
-            return json.loads(json_match.group())
-    except Exception:
-        pass
-
-    # Fallback to mock if Ollama fails
-    return mock_classify(text)
 
 
 def _build_result(**kwargs) -> dict:

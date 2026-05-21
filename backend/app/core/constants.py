@@ -4,7 +4,7 @@ MESSAGE_TYPES = ["Request", "Complaint", "Concern", "Feedback"]
 
 CATEGORIES = [
     "Housekeeping", "In-Room Amenities", "Maintenance",
-    "F&B", "Billing", "Staff Service", "Noise", "Wi-Fi", "Other"
+    "F&B", "Kitchen Service", "Billing", "Staff Service", "Noise", "Wi-Fi", "Other"
 ]
 
 SENTIMENTS = ["Positive", "Neutral", "Negative", "Frustrated", "Angry", "Worried"]
@@ -15,7 +15,7 @@ URGENCIES = ["Low", "Medium", "High", "Immediate"]
 
 TEAMS = [
     "Housekeeping", "Engineering", "Front Desk",
-    "Guest Relations", "F&B", "Duty Manager"
+    "Guest Relations", "F&B", "Kitchen", "Duty Manager"
 ]
 
 CASE_STATUSES = [
