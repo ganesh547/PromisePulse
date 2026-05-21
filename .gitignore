@@ -45,3 +45,6 @@ logs/
 coverage/
 htmlcov/
 .coverage
+
+# Documentation (generated locally, not committed)
+docs/
